@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Environments
+.venv/
+venv/
+.env
+.env.local
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Lisan runtime data (models, jobs, generated documents)
+data/
+models/
+*.db
+
+# OS
+.DS_Store
