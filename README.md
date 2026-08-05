@@ -13,19 +13,27 @@ architecture, concepts, file-by-file reading order, and how to test everything.
 | [docs/README.md](docs/README.md) | Docs index |
 | [docs/licensing.md](docs/licensing.md) | License boundaries |
 | [docs/providers.md](docs/providers.md) | Provider plugin contract |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 | [apps/web/README.md](apps/web/README.md) | Web UI runbook |
+| [examples/README.md](examples/README.md) | Sample inputs |
+| [docker/README.md](docker/README.md) | Container runbook |
 
 ## Quick start
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e '.[all,dev]'
-lisan doctor
-lisan analyze --text "وَقُل رَّبِّ زِدْنِي عِلْمًا" -l ar
+cp .env.example .env   # optional — edit as needed
 
-# API + UI
+lisan doctor
+./scripts/smoke.sh
+
+lisan analyze --file examples/text/ayah.txt -l ar
+
+# API (+ UI after building the web export)
+./scripts/build-web.sh
 lisan serve
-# optional hot UI: cd apps/web && npm install && npm run dev
+# or hot UI: DEV_WEB=1 ./scripts/dev.sh
 ```
 
 ## License

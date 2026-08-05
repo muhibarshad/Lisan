@@ -1,0 +1,16 @@
+# Keep the Docker build context small and hermetic.
+.git
+.venv
+.lisan-dev-data
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/node_modules
+**/.next
+apps/web/out
+*.db
+data/
+models/
+.env
+.env.local

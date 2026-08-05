@@ -15,11 +15,13 @@ import pytest
 
 from lisan.config.settings import Device, Settings
 
-#: The brief's first worked example.
-AYAH = "وَقُل رَّبِّ زِدْنِي عِلْمًا"
+_FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+#: The brief's first worked example (also in tests/fixtures/ and examples/text/).
+AYAH = (_FIXTURES / "ayah.txt").read_text(encoding="utf-8").strip()
 
 #: The brief's second worked example.
-SENTENCE = "ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ"
+SENTENCE = (_FIXTURES / "student_sentence.txt").read_text(encoding="utf-8").strip()
 
 
 @pytest.fixture

@@ -1,0 +1,24 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      LISAN_API__HOST: "0.0.0.0"
+      LISAN_API__PORT: "8000"
+      LISAN_STORAGE__DATA_DIR: "/data"
+      # Default to null so the container is usable without a host LLM.
+      # Override to ollama / openai-compatible when you have one.
+      LISAN_LLM__PROVIDER: "${LISAN_LLM__PROVIDER:-null}"
+      LISAN_LLM__MODEL: "${LISAN_LLM__MODEL:-llama3.2}"
+      LISAN_LLM__BASE_URL: "${LISAN_LLM__BASE_URL:-http://host.docker.internal:11434}"
+      LISAN_TRANSCRIPTION__MODEL: "${LISAN_TRANSCRIPTION__MODEL:-base}"
+    volumes:
+      - lisan-data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  lisan-data:

@@ -15,6 +15,7 @@ build/
 venv/
 .env
 .env.local
+.lisan-dev-data/
 
 # Node / Next.js
 node_modules/

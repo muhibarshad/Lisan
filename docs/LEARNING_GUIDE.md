@@ -223,9 +223,12 @@ lisan/
 ├── apps/web/               # Next.js UI
 ├── tests/                  # unit + integration
 ├── docs/                   # you are here
-├── examples/               # (placeholder for sample inputs)
-├── docker/                 # (placeholder)
-└── scripts/                # (placeholder)
+├── examples/               # sample texts + how to run them
+├── docker/                 # Dockerfile + compose (API + built UI)
+├── scripts/                # smoke.sh, build-web.sh, dev.sh
+├── .github/workflows/      # CI (pytest, ruff, web lint/build)
+├── .env.example            # copy to .env
+└── CONTRIBUTING.md         # PR / contrib rules
 ```
 
 ---
@@ -619,6 +622,9 @@ Real LLM / Whisper downloads opt in via markers.
 ### 12.3 Commands
 
 ```bash
+# One-shot local smoke (doctor + pytest + example analyze)
+./scripts/smoke.sh
+
 # Full default suite (should be green offline)
 .venv/bin/pytest tests/ -q
 
@@ -643,7 +649,13 @@ cd apps/web
 npx tsc --noEmit
 npx eslint .
 npm run build
+# or: ./scripts/build-web.sh
+
+# Docker (builds web UI inside the image)
+docker compose -f docker/docker-compose.yml up --build
 ```
+
+CI runs the same Python + web checks on every push/PR (`.github/workflows/ci.yml`).
 
 ### 12.4 Manual smoke checklist
 
@@ -666,7 +678,10 @@ npm run build
 ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ
 ```
 
-These strings are fixtures `AYAH` / `SENTENCE` in `tests/conftest.py`.
+Same text lives in:
+
+- `tests/fixtures/ayah.txt` / `student_sentence.txt` (loaded by `tests/conftest.py` as `AYAH` / `SENTENCE`)
+- `examples/text/` (for manual CLI / UI practice — see `examples/README.md`)
 
 ---
 
