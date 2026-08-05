@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { DocumentView } from "@/components/DocumentView";
 import { JobProgress } from "@/components/JobProgress";
@@ -9,8 +10,21 @@ import { ErrorNotice } from "@/components/SubmitForm";
 import { ApiError, getDocument, getJob, subscribeToJob } from "@/lib/api";
 import type { Job, LearningDocument } from "@/lib/types";
 
-export default function JobPage({ params }: PageProps<"/jobs/[id]">) {
-  const { id } = use(params);
+/**
+ * Resolve the job id from the URL.
+ *
+ * Static export only pre-renders `/jobs/`. Hard refreshes on `/jobs/<id>/`
+ * are served the same shell by the API (SPA fallback), so we always read the
+ * id from the pathname rather than from build-time params.
+ */
+function useJobId(fallback: string): string {
+  const pathname = usePathname();
+  const match = pathname?.match(/^\/jobs\/([^/]+)/);
+  return match?.[1] ?? fallback;
+}
+
+export function JobClient({ initialId }: { initialId: string }) {
+  const id = useJobId(initialId);
 
   const [job, setJob] = useState<Job | null>(null);
   const [document, setDocument] = useState<LearningDocument | null>(null);
@@ -31,10 +45,11 @@ export default function JobPage({ params }: PageProps<"/jobs/[id]">) {
   }, []);
 
   useEffect(() => {
+    if (!id) return;
+
+    // `active` drops late responses after unmount or id change.
     let active = true;
 
-    // Fetch once first, so a page reload on a finished job shows the result
-    // immediately rather than waiting for the stream's first tick.
     getJob(id)
       .then((initial) => {
         if (!active) return;
@@ -70,6 +85,17 @@ export default function JobPage({ params }: PageProps<"/jobs/[id]">) {
       unsubscribe();
     };
   }, [id, loadDocument]);
+
+  if (!id) {
+    return (
+      <p className="text-sm text-muted">
+        No job selected.{" "}
+        <Link href="/" className="text-accent hover:underline">
+          Start a new analysis
+        </Link>
+      </p>
+    );
+  }
 
   if (error && !job) return <ErrorNotice error={error} />;
 

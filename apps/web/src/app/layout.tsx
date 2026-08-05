@@ -24,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/" className="text-muted hover:text-ink">
                 New
               </Link>
-              <Link href="/library" className="text-muted hover:text-ink">
+              <Link href="/library/" className="text-muted hover:text-ink">
                 Library
               </Link>
             </nav>

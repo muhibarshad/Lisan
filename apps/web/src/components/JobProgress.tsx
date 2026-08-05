@@ -10,10 +10,13 @@ import type { Job } from "@/lib/types";
  * is left, which a percentage alone does not convey.
  */
 /** Keys must match `lisan.pipeline.events.Stage`. */
-const STAGES: { key: string; label: string }[] = [
+const MEDIA_STAGES: { key: string; label: string }[] = [
   { key: "fetching", label: "Fetching media" },
   { key: "extracting_audio", label: "Extracting audio" },
   { key: "transcribing", label: "Transcribing" },
+];
+
+const ANALYSIS_STAGES: { key: string; label: string }[] = [
   { key: "detecting_language", label: "Detecting language" },
   { key: "normalizing", label: "Normalizing text" },
   { key: "segmenting", label: "Splitting into lines" },
@@ -25,13 +28,21 @@ const STAGES: { key: string; label: string }[] = [
   { key: "rendering", label: "Building the document" },
 ];
 
-function stageIndex(stage: string): number {
-  const found = STAGES.findIndex((s) => s.key === stage);
+function stagesFor(job: Job): { key: string; label: string }[] {
+  // Text jobs never download or transcribe media; listing those steps only
+  // makes the checklist look stuck on work that will never run.
+  if (job.source_kind === "text") return ANALYSIS_STAGES;
+  return [...MEDIA_STAGES, ...ANALYSIS_STAGES];
+}
+
+function stageIndex(stages: { key: string }[], stage: string): number {
+  const found = stages.findIndex((s) => s.key === stage);
   return found === -1 ? -1 : found;
 }
 
 export function JobProgress({ job }: { job: Job }) {
-  const current = stageIndex(job.stage);
+  const stages = stagesFor(job);
+  const current = stageIndex(stages, job.stage);
   const done = job.status === "complete";
   const failed = job.status === "failed";
 
@@ -70,7 +81,7 @@ export function JobProgress({ job }: { job: Job }) {
       </div>
 
       <ol className="mt-5 grid gap-1.5 text-sm sm:grid-cols-2">
-        {STAGES.map((stage, index) => {
+        {stages.map((stage, index) => {
           const isCurrent = index === current && !done && !failed;
           const isDone = done || (current > index && current !== -1);
           return (

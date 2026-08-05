@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lisan web UI
 
-## Getting Started
+Local-first frontend for the Lisan API. The browser talks only to a backend
+running on your machine (`lisan serve`); nothing is uploaded to a third party
+unless you configure a remote provider yourself.
 
-First, run the development server:
+## Prerequisites
+
+- Node.js 20+
+- A running Lisan API (`pip install 'lisan[api]'` then `lisan serve`)
+
+## Development (two processes)
+
+Terminal 1 — API on port 8000:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+lisan serve
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Terminal 2 — Next.js on port 3000:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd apps/web
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open [http://localhost:3000](http://localhost:3000). The default API base is
+`http://127.0.0.1:8000`. Override with:
 
-## Learn More
+```bash
+NEXT_PUBLIC_LISAN_API=http://127.0.0.1:8000 npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Production / single-process
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Build a static export, then let the API serve it:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+cd apps/web
+npm run build   # writes ./out
+lisan serve     # mounts apps/web/out at http://127.0.0.1:8000/
+```
 
-## Deploy on Vercel
+Override the export directory with `LISAN_WEB_DIR=/path/to/out` if needed.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Fonts are system stacks (including an Arabic-capable stack) on purpose so an
+offline build never needs to reach Google Fonts.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` | Static export to `out/` |
+| `npm run lint` | ESLint |

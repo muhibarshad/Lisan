@@ -21,15 +21,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field, field_validator
 from sse_starlette.sse import EventSourceResponse
 
@@ -44,6 +46,10 @@ logger = logging.getLogger(__name__)
 #: How often the SSE stream polls the job store, in seconds. Fast enough to
 #: feel live, slow enough not to hammer SQLite.
 POLL_INTERVAL = 0.4
+
+#: Override with ``LISAN_WEB_DIR`` when the UI is built somewhere other than
+#: ``apps/web/out`` relative to the repo root.
+_WEB_DIR_ENV = "LISAN_WEB_DIR"
 
 
 # --------------------------------------------------------------------------
@@ -78,18 +84,24 @@ class CreateJobRequest(BaseModel):
 
 
 class JobResponse(BaseModel):
+    """Mirrors :meth:`lisan.store.jobs.Job.to_dict` so create/get match list/SSE."""
+
     id: str
     status: str
+    source: str
+    source_kind: str
+    title: str | None = None
+    language: str | None = None
+    target_language: str = "en"
     stage: str
     progress: float
     percent: int
     message: str | None = None
-    title: str | None = None
-    language: str | None = None
     line_count: int = 0
     warnings: list[str] = Field(default_factory=list)
     error: dict[str, Any] | None = None
     created_at: str | None = None
+    started_at: str | None = None
     finished_at: str | None = None
 
 
@@ -141,7 +153,80 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     _register_error_handlers(app)
     _register_routes(app)
+    _mount_web_ui(app)
     return app
+
+
+def _resolve_web_out() -> Path | None:
+    """Locate the Next.js static export directory, if one has been built."""
+    env = os.environ.get(_WEB_DIR_ENV)
+    if env:
+        candidate = Path(env).expanduser().resolve()
+        if (candidate / "index.html").is_file():
+            return candidate
+        logger.warning("LISAN_WEB_DIR=%s has no index.html; UI not mounted", env)
+        return None
+
+    # src/lisan/api/app.py -> repo root is parents[3] when running from a
+    # source checkout (…/src/lisan/api/app.py).
+    here = Path(__file__).resolve()
+    for root in (here.parents[3], here.parents[2], Path.cwd()):
+        candidate = root / "apps" / "web" / "out"
+        if (candidate / "index.html").is_file():
+            return candidate
+    return None
+
+
+def _mount_web_ui(app: FastAPI) -> None:
+    """Serve the static Next export and SPA-fallback for `/jobs/<id>/`.
+
+    Registered after API routes so `/api/*` always wins. Missing UI assets
+    are silent: `lisan serve` still works as an API-only backend when the
+    frontend has not been built.
+    """
+    web_root = _resolve_web_out()
+    if web_root is None:
+        logger.info("No apps/web/out found; serving API only")
+        return
+
+    logger.info("Serving web UI from %s", web_root)
+
+    @app.get("/", include_in_schema=False)
+    async def web_index() -> FileResponse:
+        return FileResponse(web_root / "index.html")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def web_spa(full_path: str) -> FileResponse:
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(status_code=404, detail="Not found")
+
+        # Exact file (JS/CSS/favicon, or a pre-rendered HTML page).
+        direct = web_root / full_path
+        if direct.is_file():
+            return FileResponse(direct)
+
+        # Next trailingSlash export: /library/ -> library/index.html
+        as_index = web_root / full_path / "index.html"
+        if as_index.is_file():
+            return FileResponse(as_index)
+
+        # /library -> library.html or library/index.html
+        html = web_root / f"{full_path}.html"
+        if html.is_file():
+            return FileResponse(html)
+
+        # Job detail URLs are not pre-rendered; serve the /jobs/ shell.
+        if full_path == "jobs" or full_path.startswith("jobs/"):
+            for shell in (
+                web_root / "jobs" / "index.html",
+                web_root / "jobs.html",
+            ):
+                if shell.is_file():
+                    return FileResponse(shell)
+
+        # Unknown client routes fall back to the home shell rather than a
+        # bare 404, matching the local-first SPA expectation.
+        return FileResponse(web_root / "index.html")
 
 
 def _register_error_handlers(app: FastAPI) -> None:

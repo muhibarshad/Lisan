@@ -64,7 +64,7 @@ export default function LibraryPage() {
           <li key={job.id} className="flex items-center gap-4 px-5 py-3.5">
             <div className="min-w-0 flex-1">
               <Link
-                href={`/jobs/${job.id}`}
+                href={`/jobs/${job.id}/`}
                 className="block truncate font-medium hover:text-accent"
               >
                 {job.title ?? job.source}

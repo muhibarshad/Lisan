@@ -108,7 +108,7 @@ function Capabilities({ system }: { system: SystemInfo }) {
       ) : null}
 
       <p className="text-xs text-muted">
-        <Link href="/library" className="text-accent hover:underline">
+        <Link href="/library/" className="text-accent hover:underline">
           Browse previous documents
         </Link>
       </p>

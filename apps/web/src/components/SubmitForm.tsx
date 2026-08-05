@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ApiError, createJob, uploadJob } from "@/lib/api";
@@ -15,7 +14,6 @@ const MODES: { key: Mode; label: string; hint: string }[] = [
 ];
 
 export function SubmitForm({ system }: { system: SystemInfo | null }) {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("url");
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
@@ -46,7 +44,10 @@ export function SubmitForm({ system }: { system: SystemInfo | null }) {
                 ? { url: url.trim(), language }
                 : { text: text.trim(), language },
             );
-      router.push(`/jobs/${job.id}`);
+      // Full navigation so a static export (and the API SPA fallback) resolve
+      // `/jobs/<id>/` without relying on Next client routing for unknown ids.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- unknown job ids are not pre-rendered
+      window.location.assign(`/jobs/${job.id}/`);
     } catch (caught) {
       setError(
         caught instanceof ApiError

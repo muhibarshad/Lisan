@@ -595,6 +595,15 @@ def serve(
     console.print()
     console.print(f"[green]Lisan API[/] on http://{bind_host}:{bind_port}")
     console.print(f"[dim]Docs:[/] http://{bind_host}:{bind_port}/docs")
+    from lisan.api.app import _resolve_web_out
+
+    if _resolve_web_out() is not None:
+        console.print(f"[dim]UI:[/]  http://{bind_host}:{bind_port}/")
+    else:
+        console.print(
+            "[dim]UI not built — run[/] npm run build [dim]in[/] apps/web "
+            "[dim]then restart, or use[/] npm run dev [dim]on :3000[/]"
+        )
     console.print()
 
     uvicorn.run(
