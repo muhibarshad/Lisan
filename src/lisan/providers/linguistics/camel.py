@@ -127,7 +127,8 @@ class CamelToolsMorphology:
         disambiguated = disambiguator.disambiguate(tokens)
 
         results: list[MorphologyResult] = []
-        for token, word in zip(tokens, disambiguated):
+        # strict=True: the disambiguator returns one analysis per token.
+        for token, word in zip(tokens, disambiguated, strict=True):
             results.append(self._convert(token, word))
         return results
 

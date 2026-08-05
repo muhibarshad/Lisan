@@ -133,7 +133,7 @@ class TestCliticSegmentation:
         assert enc == []
 
     def test_object_pronoun_suffix(self, proc: ArabicProcessor, morph) -> None:
-        pro, stem, enc = proc.segment_clitics("زِدْنِي", known=morph._attested)
+        _pro, stem, enc = proc.segment_clitics("زِدْنِي", known=morph._attested)
         assert enc == ["ني"], "ني must be preferred over the shorter ي"
         assert proc.normalize(stem) == "زد"
 
@@ -141,7 +141,7 @@ class TestCliticSegmentation:
     def test_does_not_oversplit_real_words(
         self, proc: ArabicProcessor, morph, word: str
     ) -> None:
-        pro, stem, enc = proc.segment_clitics(word, known=morph._attested)
+        pro, _stem, enc = proc.segment_clitics(word, known=morph._attested)
         assert (pro, enc) == ([], []), f"{word} must not be split"
 
     def test_protected_word_survives_proclitic_removal(
@@ -157,7 +157,7 @@ class TestCliticSegmentation:
         self, proc: ArabicProcessor, morph
     ) -> None:
         """بَيْتُهُ is "his house", not بِـ + يته."""
-        pro, stem, enc = proc.segment_clitics("بَيْتُهُ", known=morph._attested)
+        pro, _stem, enc = proc.segment_clitics("بَيْتُهُ", known=morph._attested)
         assert pro == []
         assert enc == ["ه"]
 
@@ -195,6 +195,58 @@ class TestMorphology:
         keys = [*lex.LEXICON, *lex.NUMERALS, *lex.ROOTS, *lex.HOMOGRAPHS]
         unreachable = [k for k in keys if proc.normalize(k) != k]
         assert unreachable == [], f"non-normalised lexicon keys: {unreachable}"
+
+    def test_no_duplicate_keys_in_any_table(self) -> None:
+        """A repeated dict literal key silently discards the earlier entry.
+
+        Python accepts it without complaint, so the loss is invisible at
+        runtime and only the source can reveal it.
+        """
+        import ast
+        from pathlib import Path
+
+        source = Path(lex.__file__).read_text(encoding="utf-8")
+        duplicates: dict[str, set[str]] = {}
+        for node in ast.parse(source).body:
+            if isinstance(node, ast.AnnAssign):
+                target = node.target
+            elif isinstance(node, ast.Assign):
+                target = node.targets[0]
+            else:
+                continue
+            if not isinstance(target, ast.Name) or not isinstance(node.value, ast.Dict):
+                continue
+            keys = [k.value for k in node.value.keys if isinstance(k, ast.Constant)]
+            repeated = {k for k in keys if keys.count(k) > 1}
+            if repeated:
+                duplicates[target.id] = repeated
+
+        assert duplicates == {}, f"duplicate keys: {duplicates}"
+
+    def test_homographs_do_not_shadow_lexicon_entries(self) -> None:
+        """HOMOGRAPHS wins in lookup_all, so an overlap makes LEXICON dead.
+
+        Worse, the two can disagree: the LEXICON entry looks authoritative
+        while never actually being consulted.
+        """
+        overlap = set(lex.HOMOGRAPHS) & set(lex.LEXICON)
+        assert overlap == set(), f"unreachable LEXICON entries: {sorted(overlap)}"
+
+    def test_ambiguous_word_keeps_its_rival_readings(
+        self, morph: BuiltinArabicMorphology
+    ) -> None:
+        """Bare علم is genuinely ambiguous and must be presented as such."""
+        result = morph.analyze_word("علم")
+        assert result.alternatives
+        assert result.confidence is not None and result.confidence <= 0.6
+
+    def test_tanween_resolves_that_ambiguity(
+        self, morph: BuiltinArabicMorphology
+    ) -> None:
+        """عِلْمًا carries nominal inflection, so the noun reading is settled."""
+        result = morph.analyze_word("عِلْمًا")
+        assert result.gloss == "knowledge"
+        assert result.alternatives == []
 
     def test_known_word(self, morph: BuiltinArabicMorphology) -> None:
         result = morph.analyze_word("كِتَاب")

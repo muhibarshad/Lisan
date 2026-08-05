@@ -66,4 +66,4 @@ class PersianProcessor(BaseLanguageProcessor):
         return self.normalize(text).replace(" ", "")
 
 
-__all__ = ["PersianProcessor", "ZWNJ"]
+__all__ = ["ZWNJ", "PersianProcessor"]

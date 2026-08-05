@@ -17,13 +17,11 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from lisan.domain.models import (
-    LanguageInfo,
     Line,
     PartOfSpeech,
     TimeSpan,
     Token,
 )
-
 
 # --------------------------------------------------------------------------
 # Transport objects
@@ -326,7 +324,7 @@ __all__ = [
     "TranscriptSegment",
     "TranscriptionProvider",
     "TranscriptionResult",
-    "TransliterationProvider",
     "TranslationProvider",
+    "TransliterationProvider",
     "WordTiming",
 ]

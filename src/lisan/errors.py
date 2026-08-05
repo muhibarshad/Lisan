@@ -68,14 +68,14 @@ class DependencyMissingError(LisanError):
     http_status = 503
 
     @classmethod
-    def binary(cls, name: str, install_hint: str) -> "DependencyMissingError":
+    def binary(cls, name: str, install_hint: str) -> DependencyMissingError:
         return cls(
             f"Required program '{name}' was not found on your PATH.",
             remedy=install_hint,
         )
 
     @classmethod
-    def package(cls, name: str, extra: str) -> "DependencyMissingError":
+    def package(cls, name: str, extra: str) -> DependencyMissingError:
         return cls(
             f"The Python package '{name}' is required for this provider but is not installed.",
             remedy=f"Install it with:\n    pip install 'lisan[{extra}]'\nor:\n    pip install {name}",
@@ -148,7 +148,7 @@ class LLMUnavailableError(ProviderError):
     http_status = 503
 
     @classmethod
-    def ollama(cls, base_url: str, detail: str | None = None) -> "LLMUnavailableError":
+    def ollama(cls, base_url: str, detail: str | None = None) -> LLMUnavailableError:
         return cls(
             f"Could not reach the Ollama server at {base_url}.",
             remedy=(
@@ -168,7 +168,7 @@ class ModelNotFoundError(ProviderError):
     http_status = 503
 
     @classmethod
-    def ollama(cls, model: str, base_url: str) -> "ModelNotFoundError":
+    def ollama(cls, model: str, base_url: str) -> ModelNotFoundError:
         return cls(
             f"The model '{model}' is not available on the Ollama server at {base_url}.",
             remedy=f"Download it with:\n    ollama pull {model}",
@@ -193,8 +193,15 @@ class JobNotFoundError(LisanError):
 
 
 class RenderError(LisanError):
+    """A document cannot be rendered in the requested format.
+
+    422 rather than 500: naming a format that does not exist, or asking for
+    subtitles from a document with no timestamps, is a bad request. The server
+    is behaving correctly by refusing, and a 500 would wrongly suggest a bug.
+    """
+
     code = "render_error"
-    http_status = 500
+    http_status = 422
 
 
 # Reusable install hints, kept in one place so messages stay consistent.
@@ -216,12 +223,13 @@ YTDLP_HINT = (
 
 
 __all__ = [
+    "FFMPEG_HINT",
+    "YTDLP_HINT",
     "AnalysisError",
     "ConfigurationError",
     "DependencyMissingError",
     "DownloadError",
     "EmptyTranscriptError",
-    "FFMPEG_HINT",
     "JobNotFoundError",
     "LLMUnavailableError",
     "LisanError",
@@ -233,5 +241,4 @@ __all__ = [
     "TranscriptionError",
     "UnsupportedLanguageError",
     "UnsupportedMediaError",
-    "YTDLP_HINT",
 ]

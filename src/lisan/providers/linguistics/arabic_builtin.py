@@ -210,10 +210,15 @@ class BuiltinArabicMorphology:
         the renderer can flag the word instead of asserting one sense.
         """
         chosen = readings[0]
+        disambiguated = False
         if prefer is not None:
             for reading in readings:
                 if reading[1] is prefer:
                     chosen = reading
+                    # Morphological evidence settled the ambiguity, so the
+                    # rival readings are genuinely excluded rather than merely
+                    # deprioritised.
+                    disambiguated = True
                     break
 
         gloss, pos, morph = chosen
@@ -226,7 +231,7 @@ class BuiltinArabicMorphology:
         )
 
         others = [r for r in readings if r is not chosen]
-        if others:
+        if others and not disambiguated:
             result.alternatives = [f"{g} ({p.value})" for g, p, _ in others]
             # An unresolved homograph is genuinely less certain.
             result.confidence = min(base_confidence, 0.6)

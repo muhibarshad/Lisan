@@ -105,8 +105,11 @@ class LLMSettings(BaseSettings):
     temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     top_p: float = Field(default=0.9, ge=0.0, le=1.0)
     max_tokens: int = Field(default=2048, gt=0)
-    #: Per-request timeout. CPU inference on a long line can be slow.
-    timeout: float = Field(default=180.0, gt=0)
+    #: Per-request timeout. Generous on purpose: a 4B model generating a few
+    #: hundred constrained tokens on a laptop CPU runs at roughly 2-3 tokens
+    #: per second, so a passage summary can take minutes. A timeout that is
+    #: too tight turns "slow" into "failed" and loses work already done.
+    timeout: float = Field(default=300.0, gt=0)
     #: Retries on transport errors or schema-validation failure.
     max_retries: int = Field(default=2, ge=0)
     #: Lines analyzed concurrently. Raising this past core count hurts on CPU.
@@ -277,7 +280,7 @@ class Settings(BaseSettings):
     offline: bool = False
 
     @model_validator(mode="after")
-    def _propagate_device(self) -> "Settings":
+    def _propagate_device(self) -> Settings:
         if self.device is not Device.AUTO:
             if self.transcription.device is Device.AUTO:
                 self.transcription.device = self.device

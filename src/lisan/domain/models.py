@@ -17,9 +17,10 @@ never requires changing this module.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from collections.abc import Iterator
+from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Iterator
+from typing import Any
 from uuid import uuid4
 
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
@@ -28,7 +29,7 @@ from lisan.domain.provenance import Attributed, Certainty, Evidence, Source
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _new_id() -> str:
@@ -79,7 +80,7 @@ class TimeSpan(BaseModel):
     model_config = {"frozen": True}
 
     @model_validator(mode="after")
-    def _check_order(self) -> "TimeSpan":
+    def _check_order(self) -> TimeSpan:
         if self.end < self.start:
             raise ValueError(f"TimeSpan end ({self.end}) precedes start ({self.start})")
         return self
@@ -91,7 +92,7 @@ class TimeSpan(BaseModel):
     def contains(self, t: float) -> bool:
         return self.start <= t < self.end
 
-    def merged_with(self, other: "TimeSpan") -> "TimeSpan":
+    def merged_with(self, other: TimeSpan) -> TimeSpan:
         return TimeSpan(
             start=min(self.start, other.start), end=max(self.end, other.end)
         )

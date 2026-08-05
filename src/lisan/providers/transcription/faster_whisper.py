@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from lisan.errors import (
     DependencyMissingError,
@@ -324,9 +325,7 @@ class FasterWhisperProvider:
 
         # A single token repeated many times is a decoding loop.
         tokens = stripped.split()
-        if len(tokens) >= 6 and len(set(tokens)) == 1:
-            return True
-        return False
+        return len(tokens) >= 6 and len(set(tokens)) == 1
 
     def unload(self) -> None:
         """Release the model. Useful for long-running servers."""

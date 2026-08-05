@@ -23,9 +23,10 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from lisan.config.settings import Settings, get_settings
 from lisan.domain.models import (
@@ -35,8 +36,6 @@ from lisan.domain.models import (
     LearningDocument,
     Line,
     MediaInfo,
-    PartOfSpeech,
-    PassageInsight,
     Script,
     TimeSpan,
     Token,
@@ -204,7 +203,7 @@ class Pipeline:
         extractor = registry.create(
             "audio", "ffmpeg", sample_rate=self.settings.media.sample_rate
         )
-        available, reason = extractor.is_available()
+        available, _reason = extractor.is_available()
         if not available:
             from lisan.errors import FFMPEG_HINT, DependencyMissingError
 

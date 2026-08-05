@@ -116,7 +116,7 @@ class OpenAICompatibleProvider:
         for attempt in range(self.max_retries + 1):
             try:
                 return self._request(payload)
-            except _SchemaUnsupported:
+            except _SchemaUnsupportedError:
                 # Older servers reject json_schema; fall back to plain JSON
                 # mode, which still helps and is widely supported.
                 logger.info("Server rejected json_schema; falling back to json_object")
@@ -153,7 +153,7 @@ class OpenAICompatibleProvider:
             )
 
             if response.status_code == 400 and "response_format" in response.text:
-                raise _SchemaUnsupported()
+                raise _SchemaUnsupportedError()
             if response.status_code == 401:
                 raise ProviderError(
                     "The model server rejected the API key.",
@@ -191,7 +191,7 @@ class OpenAICompatibleProvider:
         )
 
 
-class _SchemaUnsupported(Exception):
+class _SchemaUnsupportedError(Exception):
     """Internal signal that the server does not accept json_schema."""
 
 

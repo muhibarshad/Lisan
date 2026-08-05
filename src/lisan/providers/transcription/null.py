@@ -6,8 +6,8 @@ text directly and no ASR is needed.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from lisan.providers.base import AudioAsset, TranscriptionResult, TranscriptSegment
 from lisan.providers.registry import register

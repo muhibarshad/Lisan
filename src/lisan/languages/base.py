@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Iterable
+from collections.abc import Iterable
 
 from lisan.domain.models import Line, Script, TimeSpan, Token
 from lisan.providers.base import WordTiming
@@ -91,7 +91,9 @@ class BaseLanguageProcessor:
         aligned = self._align(surfaces, pool)
 
         tokens: list[Token] = []
-        for idx, (surface, timing) in enumerate(zip(surfaces, aligned)):
+        # strict=True: _align always pads to len(surfaces), so any mismatch is
+        # a bug in that contract. Truncating silently would drop words.
+        for idx, (surface, timing) in enumerate(zip(surfaces, aligned, strict=True)):
             span = None
             if timing is not None and timing.end >= timing.start:
                 span = TimeSpan(start=timing.start, end=timing.end)

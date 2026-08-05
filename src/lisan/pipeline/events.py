@@ -11,10 +11,11 @@ transcription and LLM analysis dominate.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 
 class Stage(str, Enum):
@@ -93,7 +94,7 @@ class ProgressEvent:
     #: Progress within the current stage, 0..1.
     stage_progress: float = 0.0
     timestamp: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
+        default_factory=lambda: datetime.now(UTC)
     )
     #: Stage-specific extras, e.g. ``{"line": 3, "total": 12}``.
     detail: dict[str, Any] = field(default_factory=dict)

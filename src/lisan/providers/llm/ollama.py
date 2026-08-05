@@ -121,7 +121,38 @@ class OllamaProvider:
         for attempt in range(self.max_retries + 1):
             try:
                 return self._request(payload)
-            except (httpx.TimeoutException, httpx.NetworkError) as exc:
+            # ConnectError is caught before NetworkError because it is a
+            # subclass of it, and it means something different: nothing is
+            # listening. Retrying only delays an error the user must fix.
+            except httpx.ConnectError as exc:
+                raise LLMUnavailableError.ollama(self.base_url, str(exc)) from exc
+            except httpx.TimeoutException as exc:
+                last_error = exc
+                # Timeouts get a single retry, not the full budget. The first
+                # request can be slow purely because Ollama was loading the
+                # model into RAM, and a retry against a warm model then
+                # succeeds. But if a warm model is still too slow, the same
+                # request times out again -- so N retries just make the user
+                # wait N x timeout to learn the same thing.
+                if attempt < min(1, self.max_retries):
+                    logger.warning(
+                        "Ollama timed out after %.0fs (the model may have been "
+                        "loading); retrying once",
+                        self.timeout,
+                    )
+                    continue
+                raise ProviderError(
+                    f"The language model did not reply within {self.timeout:.0f}s.",
+                    remedy=(
+                        "CPU inference is slow, and this is usually too little "
+                        "time rather than a fault:\n"
+                        "  - allow longer:        LISAN_LLM__TIMEOUT=600\n"
+                        "  - use a smaller model: ollama pull qwen3:1.7b\n"
+                        "  - skip generated content entirely: --no-llm"
+                    ),
+                    detail=str(exc),
+                ) from exc
+            except httpx.NetworkError as exc:
                 last_error = exc
                 if attempt < self.max_retries:
                     delay = 2**attempt
@@ -130,17 +161,10 @@ class OllamaProvider:
                     )
                     time.sleep(delay)
                     continue
-            except httpx.ConnectError as exc:
-                raise LLMUnavailableError.ollama(self.base_url, str(exc)) from exc
 
         raise ProviderError(
-            "The language model did not respond.",
-            remedy=(
-                "Check Ollama is running and responsive:\n"
-                "    ollama ps\n"
-                "For slow CPU inference, raise the timeout with "
-                "LISAN_LLM__TIMEOUT=300"
-            ),
+            "The connection to the language model kept failing.",
+            remedy="Check Ollama is running and responsive:\n    ollama ps",
             detail=str(last_error),
         )
 

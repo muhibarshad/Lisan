@@ -21,6 +21,7 @@ diacritised text and treat the output of undiacritised input as approximate.
 from __future__ import annotations
 
 import unicodedata
+from typing import ClassVar
 
 from lisan.languages.arabic import TASHKEEL_RE, TATWEEL_RE
 from lisan.providers.registry import register
@@ -225,7 +226,7 @@ class ArabicTransliterator:
 
     #: Pronominal suffixes whose vowel is normally left unwritten. Applied
     #: only when the suffix carries no diacritics of its own.
-    _ENCLITIC_ROMAN: dict[str, str] = {
+    _ENCLITIC_ROMAN: ClassVar[dict[str, str]] = {
         "ني": "nī",
         "نا": "nā",
         "ها": "hā",

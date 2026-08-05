@@ -13,11 +13,12 @@ see docs/legal.md.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urlparse
 
-from lisan.errors import DependencyMissingError, DownloadError, YTDLP_HINT
+from lisan.errors import YTDLP_HINT, DependencyMissingError, DownloadError
 from lisan.providers.base import MediaAsset
 from lisan.providers.registry import register
 

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Callable
+from collections.abc import Callable
 
 from lisan.domain.models import Script
 from lisan.languages.base import BaseLanguageProcessor, register_language
@@ -409,8 +409,8 @@ class ArabicProcessor(BaseLanguageProcessor):
 __all__ = [
     "ARABIC_SEPARATORS",
     "ARABIC_TERMINATORS",
-    "ArabicProcessor",
     "ENCLITICS",
     "PROCLITICS",
     "TASHKEEL",
+    "ArabicProcessor",
 ]

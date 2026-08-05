@@ -77,7 +77,7 @@ class Certainty(str, Enum):
     AMBIGUOUS = "ambiguous"
 
     @classmethod
-    def from_score(cls, score: float | None) -> "Certainty":
+    def from_score(cls, score: float | None) -> Certainty:
         if score is None:
             return cls.UNCERTAIN
         if score >= 0.85:
@@ -118,7 +118,7 @@ class Evidence(BaseModel):
         return list(seen)
 
     @classmethod
-    def from_source(cls, producer: str | None = None) -> "Evidence":
+    def from_source(cls, producer: str | None = None) -> Evidence:
         """Verbatim source material — the highest-trust, non-derived case."""
         return cls(
             source=Source.SOURCE,
@@ -134,7 +134,7 @@ class Evidence(BaseModel):
         score: float | None = None,
         alternatives: list[str] | None = None,
         note: str | None = None,
-    ) -> "Evidence":
+    ) -> Evidence:
         """A rule-based analyzer result.
 
         When several analyses tie, pass them via ``alternatives``; the entry is
@@ -156,7 +156,7 @@ class Evidence(BaseModel):
     @classmethod
     def statistical(
         cls, producer: str, score: float | None = None, note: str | None = None
-    ) -> "Evidence":
+    ) -> Evidence:
         return cls(
             source=Source.STATISTICAL,
             certainty=Certainty.from_score(score if score is not None else 0.75),
@@ -168,11 +168,25 @@ class Evidence(BaseModel):
     @classmethod
     def generated(
         cls, producer: str, score: float | None = None, note: str | None = None
-    ) -> "Evidence":
-        """LLM output. Never rises above LIKELY: it is unverified by construction."""
-        certainty = Certainty.from_score(score)
-        if certainty is Certainty.CERTAIN:
+    ) -> Evidence:
+        """LLM output.
+
+        Caps at LIKELY: model output is unverified by construction, so it
+        never claims CERTAIN.
+
+        A ``score`` of ``None`` means the model did not report a confidence,
+        which is the normal case -- it is treated as LIKELY, not UNCERTAIN.
+        Marking every generated value uncertain would make the warning
+        meaningless, and a flag that appears on everything is a flag users
+        learn to ignore. UNCERTAIN is reserved for values the model actually
+        flagged or that scored poorly.
+        """
+        if score is None:
             certainty = Certainty.LIKELY
+        else:
+            certainty = Certainty.from_score(score)
+            if certainty is Certainty.CERTAIN:
+                certainty = Certainty.LIKELY
         return cls(
             source=Source.MODEL,
             certainty=certainty,
@@ -182,10 +196,10 @@ class Evidence(BaseModel):
         )
 
     @classmethod
-    def unknown(cls, note: str | None = None) -> "Evidence":
+    def unknown(cls, note: str | None = None) -> Evidence:
         return cls(source=Source.UNKNOWN, certainty=Certainty.UNCERTAIN, note=note)
 
-    def prefer(self, other: "Evidence") -> "Evidence":
+    def prefer(self, other: Evidence) -> Evidence:
         """Return whichever evidence is more authoritative.
 
         Ties are broken by numeric score. Used when two providers describe the

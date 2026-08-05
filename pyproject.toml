@@ -112,6 +112,13 @@ ignore = [
     "RUF001", # ambiguous unicode: unavoidable and intended in Arabic source
     "RUF002",
     "RUF003",
+    # str-Enum members are serialised by value throughout (JSON documents,
+    # SQLite columns, API responses). enum.StrEnum changes str() semantics, so
+    # migrating would risk the on-disk format for no functional gain.
+    "UP042",
+    "SIM105", # contextlib.suppress hides which call is allowed to fail
+    "SIM108", # ternaries are not always clearer than an if/else
+    "RUF046", # int() around a rounded value documents the intent
 ]
 
 [tool.ruff.lint.per-file-ignores]
