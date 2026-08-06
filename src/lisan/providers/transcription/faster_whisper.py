@@ -164,15 +164,29 @@ class FasterWhisperProvider:
         self, exc: Exception, device: str, compute_type: str
     ) -> TranscriptionError:
         text = str(exc).lower()
-        if "connection" in text or "resolve" in text or "offline" in text:
-            return TranscriptionError(
-                f"Could not download the Whisper '{self.model_name}' model.",
-                remedy=(
+        rate_limited = (
+            "429" in text
+            or "too many requests" in text
+            or "rate limit" in text
+            or type(exc).__name__ == "LocalEntryNotFoundError"
+        )
+        if rate_limited or "connection" in text or "resolve" in text or "offline" in text:
+            if rate_limited:
+                remedy = (
+                    "Hugging Face is rate-limiting downloads right now.\n"
+                    "Wait a few minutes and retry, or pre-download later with:\n"
+                    "    lisan models download\n"
+                )
+            else:
+                remedy = (
                     "The model downloads automatically on first use and needs "
                     "an internet connection once.\n"
                     "After that Lisan runs fully offline.\n"
-                    "Pre-download with:  lisan models download"
-                ),
+                    "Pre-download with:  lisan models download\n"
+                )
+            return TranscriptionError(
+                f"Could not download the Whisper '{self.model_name}' model.",
+                remedy=remedy,
                 detail=str(exc),
             )
         if "cuda" in text or "cublas" in text or "cudnn" in text:

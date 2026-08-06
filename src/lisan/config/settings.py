@@ -80,6 +80,10 @@ class TranscriptionSettings(BaseSettings):
     initial_prompt: str | None = None
     #: Where CTranslate2/HF caches model weights.
     download_root: Path | None = None
+    #: ``openai-whisper`` backend only. Python interpreter that has the
+    #: stock ``whisper`` package + torch installed. When unset the provider
+    #: auto-detects it from the shebang of the ``whisper`` binary on PATH.
+    openai_python: str | None = None
 
     @field_validator("cpu_threads")
     @classmethod

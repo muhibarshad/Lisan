@@ -105,6 +105,7 @@ def _ensure_builtins() -> None:
         "lisan.providers.media.url",
         "lisan.providers.media.ffmpeg",
         "lisan.providers.transcription.faster_whisper",
+        "lisan.providers.transcription.openai_whisper",
         "lisan.providers.transcription.null",
         "lisan.providers.linguistics.arabic_builtin",
         "lisan.providers.linguistics.camel",

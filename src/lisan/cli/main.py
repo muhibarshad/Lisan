@@ -509,6 +509,9 @@ def models_download(
     model: str | None = typer.Option(
         None, "--model", "-m", help="Whisper size (default: from configuration)."
     ),
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Show the underlying error on failure."
+    ),
 ) -> None:
     """Pre-download the Whisper model so later runs work offline."""
     settings = get_settings()
@@ -517,13 +520,21 @@ def models_download(
     console.print(f"Downloading Whisper '[bold]{name}[/]'...")
     from lisan.providers import registry
 
+    config = settings.transcription
     try:
         provider = registry.create(
             "transcription",
-            settings.transcription.provider,
+            config.provider,
             model=name,
-            device=settings.transcription.device.value,
-            compute_type=settings.transcription.compute_type.value,
+            device=config.device.value,
+            compute_type=config.compute_type.value,
+            cpu_threads=config.cpu_threads,
+            beam_size=config.beam_size,
+            word_timestamps=config.word_timestamps,
+            vad_filter=config.vad_filter,
+            initial_prompt=config.initial_prompt,
+            download_root=config.download_root,
+            python_exe=config.openai_python,
         )
         ok, reason = provider.is_available()
         if not ok:
@@ -531,7 +542,7 @@ def models_download(
             raise typer.Exit(code=1)
         provider._load()
     except LisanError as exc:
-        _fail(exc, False)
+        _fail(exc, verbose)
 
     console.print("[green]✓[/] Model ready. Lisan can now run offline.")
 

@@ -229,6 +229,7 @@ class Pipeline:
             vad_filter=config.vad_filter,
             initial_prompt=config.initial_prompt,
             download_root=config.download_root,
+            python_exe=config.openai_python,
         )
 
         available, reason = provider.is_available()
@@ -588,7 +589,15 @@ class Pipeline:
         target = LANGUAGE_NAMES.get(
             document.target_language, document.target_language
         )
-        system = prompts.LINE_ANALYSIS_SYSTEM.format(target=target)
+        is_urdu = document.target_language.lower() in ("ur", "urdu")
+
+        if is_urdu:
+            system = prompts.LINE_ANALYSIS_SYSTEM_URDU
+            schema = prompts.LINE_ANALYSIS_SCHEMA_URDU
+        else:
+            system = prompts.LINE_ANALYSIS_SYSTEM.format(target=target)
+            schema = prompts.LINE_ANALYSIS_SCHEMA
+
         total = len(document.lines)
         done = 0
 
@@ -599,7 +608,9 @@ class Pipeline:
                 document.lines[index + 1].text if index + 1 < total else None
             )
             prompt = prompts.build_line_prompt(
-                line, language_name, target, previous, following
+                line, language_name,
+                document.target_language,
+                previous, following,
             )
             try:
                 response = llm.complete(
@@ -607,7 +618,7 @@ class Pipeline:
                         LLMMessage(role="system", content=system),
                         LLMMessage(role="user", content=prompt),
                     ],
-                    schema=prompts.LINE_ANALYSIS_SCHEMA
+                    schema=schema
                     if self.settings.llm.structured_output
                     else None,
                 )
@@ -648,9 +659,14 @@ class Pipeline:
             context=Attributed(value=context, evidence=evidence) if context else None,
         )
 
+        # Urdu-specific: line-level deep meaning goes into notes
+        line_deep = _clean(payload.get("line_deep_meaning"))
+        if line_deep:
+            line.notes.insert(0, line_deep)
+
         notes = payload.get("grammar_notes")
         if isinstance(notes, list):
-            line.notes = [str(n).strip() for n in notes if str(n).strip()][:4]
+            line.notes.extend([str(n).strip() for n in notes if str(n).strip()][:4])
 
         uncertain = {
             str(w).strip() for w in payload.get("uncertain_words", []) if str(w).strip()
@@ -713,6 +729,19 @@ class Pipeline:
                     value=contextual, evidence=evidence
                 )
 
+            # Urdu-specific extended fields -> stored in Token.features
+            root_letters = _clean(entry.get("root_letters"))
+            if root_letters:
+                token.features["root_letters"] = root_letters
+
+            roman_urdu = _clean(entry.get("roman_urdu"))
+            if roman_urdu:
+                token.features["roman_urdu"] = roman_urdu
+
+            deep_meaning = _clean(entry.get("deep_meaning"))
+            if deep_meaning:
+                token.features["deep_meaning"] = deep_meaning
+
             note = _clean(entry.get("notes"))
             if note and not token.notes:
                 token.notes = note
@@ -727,18 +756,26 @@ class Pipeline:
         target = LANGUAGE_NAMES.get(
             document.target_language, document.target_language
         )
+        is_urdu = document.target_language.lower() in ("ur", "urdu")
+
         prompt = prompts.build_passage_prompt(
-            document.lines, document.language.name, target
+            document.lines, document.language.name,
+            document.target_language,
         )
+
+        if is_urdu:
+            system_prompt = prompts.PASSAGE_INSIGHT_SYSTEM_URDU
+            schema = prompts.PASSAGE_INSIGHT_SCHEMA_URDU
+        else:
+            system_prompt = prompts.PASSAGE_INSIGHT_SYSTEM.format(target=target)
+            schema = prompts.PASSAGE_INSIGHT_SCHEMA
+
         response = llm.complete(
             [
-                LLMMessage(
-                    role="system",
-                    content=prompts.PASSAGE_INSIGHT_SYSTEM.format(target=target),
-                ),
+                LLMMessage(role="system", content=system_prompt),
                 LLMMessage(role="user", content=prompt),
             ],
-            schema=prompts.PASSAGE_INSIGHT_SCHEMA
+            schema=schema
             if self.settings.llm.structured_output
             else None,
         )
@@ -757,9 +794,14 @@ class Pipeline:
         if meaning:
             insight.overall_meaning = Attributed(value=meaning, evidence=evidence)
 
+        # Urdu-specific: heart_of_text -> prepended to cultural_notes
+        heart = _clean(payload.get("heart_of_text"))
+        if heart:
+            insight.cultural_notes.insert(0, f"❤️ اصل مفہوم (Heart of the Text)\n\n{heart}")
+
         insight.themes = _string_list(payload.get("themes"), limit=8)
         insight.language_notes = _string_list(payload.get("language_notes"), limit=8)
-        insight.cultural_notes = _string_list(payload.get("cultural_notes"), limit=8)
+        insight.cultural_notes.extend(_string_list(payload.get("cultural_notes"), limit=8))
 
         title = _clean(payload.get("title"))
         if title and document.title in ("Untitled", "", None):

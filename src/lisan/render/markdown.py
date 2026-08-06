@@ -51,6 +51,8 @@ class MarkdownRenderer:
         self.include_toc = include_toc
 
     def render(self, document: LearningDocument) -> str:
+        self._is_urdu = document.target_language.lower() in ("ur", "urdu")
+
         blocks: list[str] = [
             self._header(document),
             self._original_text(document),
@@ -76,20 +78,32 @@ class MarkdownRenderer:
     # -- sections ---------------------------------------------------------
 
     def _header(self, document: LearningDocument) -> str:
-        lines = [f"# {document.title}", ""]
+        if self._is_urdu:
+            lines = [f"# {document.title}", "", "بسم اللہ ❤️", ""]
+            rows = [
+                ("زبان", self._language_label(document)),
+                ("وضاحت کی زبان", "اردو"),
+            ]
+        else:
+            lines = [f"# {document.title}", ""]
+            rows = [
+                ("Language", self._language_label(document)),
+                ("Explanations in", document.target_language.upper()),
+            ]
 
-        rows = [
-            ("Language", self._language_label(document)),
-            ("Explanations in", document.target_language.upper()),
-        ]
         if document.media.origin and document.media.origin != "(text input)":
-            rows.append(("Source", f"`{document.media.origin}`"))
+            rows.append(("Source" if not self._is_urdu else "ماخذ",
+                         f"`{document.media.origin}`"))
         if document.media.uploader:
-            rows.append(("Uploader", document.media.uploader))
+            rows.append(("Uploader" if not self._is_urdu else "اپلوڈر",
+                         document.media.uploader))
         if document.media.duration:
-            rows.append(("Duration", _duration(document.media.duration)))
-        rows.append(("Lines", str(document.line_count)))
-        rows.append(("Words", str(document.total_tokens)))
+            rows.append(("Duration" if not self._is_urdu else "دورانیہ",
+                         _duration(document.media.duration)))
+        rows.append(("Lines" if not self._is_urdu else "سطریں",
+                     str(document.line_count)))
+        rows.append(("Words" if not self._is_urdu else "الفاظ",
+                     str(document.total_tokens)))
 
         for label, value in rows:
             lines.append(f"**{label}:** {value}  ")
@@ -97,16 +111,25 @@ class MarkdownRenderer:
         if document.warnings:
             lines.append("")
             lines.append("> [!NOTE]")
-            lines.append("> Some stages were skipped or degraded:")
+            if self._is_urdu:
+                lines.append("> کچھ مراحل نامکمل رہے:")
+            else:
+                lines.append("> Some stages were skipped or degraded:")
             for warning in document.warnings:
                 lines.append(f"> - {warning}")
 
         if document.review_count:
             lines.append("")
-            lines.append(
-                f"> {UNCERTAIN_MARK} {document.review_count} word(s) are marked "
-                "uncertain. Treat those glosses with caution."
-            )
+            if self._is_urdu:
+                lines.append(
+                    f"> {UNCERTAIN_MARK} {document.review_count} لفظ(الفاظ) غیر یقینی "
+                    "ہیں۔ ان معانی کو احتیاط سے دیکھیں۔"
+                )
+            else:
+                lines.append(
+                    f"> {UNCERTAIN_MARK} {document.review_count} word(s) are marked "
+                    "uncertain. Treat those glosses with caution."
+                )
 
         return "\n".join(lines)
 
@@ -125,10 +148,12 @@ class MarkdownRenderer:
         body = "\n".join(
             _isolate(line.text) if rtl else line.text for line in document.lines
         )
-        return f"---\n\n## Original Text\n\n{body}"
+        heading = "📜 اصل عبارت" if self._is_urdu else "Original Text"
+        return f"---\n\n## {heading}\n\n{body}"
 
     def _toc(self, document: LearningDocument) -> str:
-        entries = ["---", "", "## Contents", ""]
+        heading = "فہرست" if self._is_urdu else "Contents"
+        entries = ["---", "", f"## {heading}", ""]
         for line in document.lines:
             preview = _truncate(line.text, 48)
             anchor = f"#line-{line.index + 1}"
@@ -143,6 +168,11 @@ class MarkdownRenderer:
         return "\n\n".join(blocks)
 
     def _line(self, line: Line, document: LearningDocument, rtl: bool) -> str:
+        if self._is_urdu:
+            return self._line_urdu(line, document, rtl)
+        return self._line_default(line, document, rtl)
+
+    def _line_default(self, line: Line, document: LearningDocument, rtl: bool) -> str:
         heading = f"## Line {line.index + 1}"
         if self.include_timestamps and line.span is not None:
             heading += f"  `{_timestamp(line.span)}`"
@@ -190,6 +220,132 @@ class MarkdownRenderer:
             parts.append("")
 
         return "\n".join(parts).rstrip()
+
+    def _line_urdu(self, line: Line, document: LearningDocument, rtl: bool) -> str:
+        """Render a line in the Urdu teacher style."""
+        heading = f"## سطر {line.index + 1}"
+        if self.include_timestamps and line.span is not None:
+            heading += f"  `{_timestamp(line.span)}`"
+
+        parts = ["---", "", heading, ""]
+
+        # Original text
+        parts.append(f"### {document.language.name}")
+        parts.append("")
+        parts.append(_isolate(line.text) if rtl else line.text)
+        parts.append("")
+
+        if line.transliteration is not None:
+            parts.append(f"*{line.transliteration.value}*")
+            parts.append("")
+
+        # Word-by-word in teacher style
+        if self.include_word_table and line.tokens:
+            parts.append("### ① لفظ بہ لفظ (Word by Word)")
+            parts.append("")
+            parts.append(self._word_blocks_urdu(line.tokens, rtl))
+            parts.append("")
+
+        # Full line translation
+        parts.append("### 📌 ترجمہ")
+        parts.append("")
+
+        translation = line.translation
+        if translation.literal is not None:
+            parts.append(f"**لفظی ترجمہ:** {translation.literal.value}")
+            parts.append("")
+        if translation.natural is not None:
+            parts.append(f"**فصیح ترجمہ:** {translation.natural.value}")
+            parts.append("")
+        if translation.context is not None:
+            parts.append(f"**مفہوم:** {translation.context.value}")
+            parts.append("")
+
+        # Line-level deep meaning and grammar notes
+        if line.notes:
+            # First note is the deep meaning (inserted by pipeline)
+            first = True
+            for note in line.notes:
+                if first:
+                    parts.append("### 🌿 گہرا مفہوم (Deep Meaning)")
+                    parts.append("")
+                    parts.append(note)
+                    parts.append("")
+                    first = False
+                else:
+                    if not any("گرامر" in p for p in parts):
+                        parts.append("### 📝 گرامر نوٹس")
+                        parts.append("")
+                    parts.append(f"- {note}")
+            parts.append("")
+
+        return "\n".join(parts).rstrip()
+
+    def _word_blocks_urdu(self, tokens: list[Token], rtl: bool) -> str:
+        """Render each word as a detailed block instead of a table row."""
+        blocks: list[str] = []
+        for token in tokens:
+            block_parts: list[str] = []
+
+            # Word heading
+            surface = _isolate(token.surface) if rtl else token.surface
+            block_parts.append(f"**{surface}**")
+            block_parts.append("")
+
+            # Root letters (مادہ)
+            root_letters = token.features.get("root_letters")
+            if root_letters:
+                block_parts.append(f"مادہ (Root): **{root_letters}**")
+            elif token.root is not None:
+                block_parts.append(
+                    f"مادہ (Root): **{token.root.value}**"
+                )
+
+            # Transliteration
+            if token.transliteration is not None:
+                block_parts.append(
+                    f"تلفظ: *{token.transliteration.value}*"
+                )
+
+            # Literal meaning
+            if token.literal_meaning is not None:
+                block_parts.append(
+                    f"لغوی معنی: {token.literal_meaning.value}"
+                )
+
+            # Contextual meaning
+            if token.contextual_meaning is not None:
+                block_parts.append(
+                    f"سیاق و سباق: {token.contextual_meaning.value}"
+                )
+
+            # Roman Urdu
+            roman_urdu = token.features.get("roman_urdu")
+            if roman_urdu:
+                block_parts.append(f"Roman Urdu: *{roman_urdu}*")
+
+            # Deep meaning
+            deep_meaning = token.features.get("deep_meaning")
+            if deep_meaning:
+                block_parts.append(f"🌿 گہرا مفہوم: {deep_meaning}")
+
+            # Morphology / Grammar
+            grammar = self._grammar_cell(token)
+            if grammar != "—":
+                block_parts.append(f"صرف و نحو: {grammar}")
+
+            # Notes
+            if token.notes:
+                block_parts.append(f"نوٹ: {token.notes}")
+
+            # Uncertainty flag
+            if token.needs_review:
+                block_parts.append(f"{UNCERTAIN_MARK} یہ معنی غیر یقینی ہے")
+
+            block_parts.append("")  # blank line separator
+            blocks.append("\n".join(block_parts))
+
+        return "\n".join(blocks)
 
     def _word_table(self, tokens: list[Token], rtl: bool) -> str:
         """Render the word-by-word table.
@@ -299,24 +455,53 @@ class MarkdownRenderer:
 
         parts = ["---", ""]
 
-        if insight.summary is not None:
-            parts.extend(["## Summary", "", str(insight.summary.value), ""])
-        if insight.overall_meaning is not None:
-            parts.extend(
-                ["## Overall Meaning", "", str(insight.overall_meaning.value), ""]
-            )
-        if insight.themes:
-            parts.extend(["## Themes", ""])
-            parts.extend(f"- {t}" for t in insight.themes)
-            parts.append("")
-        if insight.language_notes:
-            parts.extend(["## Language Notes", ""])
-            parts.extend(f"- {n}" for n in insight.language_notes)
-            parts.append("")
-        if insight.cultural_notes:
-            parts.extend(["## Cultural / Contextual Notes", ""])
-            parts.extend(f"- {n}" for n in insight.cultural_notes)
-            parts.append("")
+        if self._is_urdu:
+            if insight.summary is not None:
+                parts.extend(["## خلاصہ", "", str(insight.summary.value), ""])
+            if insight.overall_meaning is not None:
+                parts.extend(
+                    ["## مجموعی مفہوم", "", str(insight.overall_meaning.value), ""]
+                )
+            if insight.cultural_notes:
+                # First cultural note may be the heart_of_text
+                parts.extend(["## ❤️ اصل مفہوم (Heart of the Text)", ""])
+                for n in insight.cultural_notes:
+                    # heart_of_text entries start with ❤️
+                    note_text = n
+                    if note_text.startswith("❤️ اصل مفہوم"):
+                        # Strip the prefix, it's already in the heading
+                        note_text = note_text.replace(
+                            "❤️ اصل مفہوم (Heart of the Text)\n\n", ""
+                        ).strip()
+                    parts.append(note_text)
+                    parts.append("")
+            if insight.themes:
+                parts.extend(["## موضوعات", ""])
+                parts.extend(f"- {t}" for t in insight.themes)
+                parts.append("")
+            if insight.language_notes:
+                parts.extend(["## 📝 لسانی نوٹس", ""])
+                parts.extend(f"- {n}" for n in insight.language_notes)
+                parts.append("")
+        else:
+            if insight.summary is not None:
+                parts.extend(["## Summary", "", str(insight.summary.value), ""])
+            if insight.overall_meaning is not None:
+                parts.extend(
+                    ["## Overall Meaning", "", str(insight.overall_meaning.value), ""]
+                )
+            if insight.themes:
+                parts.extend(["## Themes", ""])
+                parts.extend(f"- {t}" for t in insight.themes)
+                parts.append("")
+            if insight.language_notes:
+                parts.extend(["## Language Notes", ""])
+                parts.extend(f"- {n}" for n in insight.language_notes)
+                parts.append("")
+            if insight.cultural_notes:
+                parts.extend(["## Cultural / Contextual Notes", ""])
+                parts.extend(f"- {n}" for n in insight.cultural_notes)
+                parts.append("")
 
         return "\n".join(parts).rstrip()
 
@@ -329,18 +514,29 @@ class MarkdownRenderer:
         has_translit = any(e.transliteration for e in entries)
         has_root = any(e.root for e in entries)
 
-        headers = ["Word"]
-        if has_translit:
-            headers.append("Transliteration")
-        headers.append("Meaning")
-        if has_root:
-            headers.append("Root")
-        headers.append("Count")
+        if self._is_urdu:
+            headers = ["لفظ"]
+            if has_translit:
+                headers.append("تلفظ")
+            headers.append("معنی")
+            if has_root:
+                headers.append("مادہ")
+            headers.append("تعداد")
+            vocab_heading = "## 📚 اہم الفاظ"
+        else:
+            headers = ["Word"]
+            if has_translit:
+                headers.append("Transliteration")
+            headers.append("Meaning")
+            if has_root:
+                headers.append("Root")
+            headers.append("Count")
+            vocab_heading = "## Important Vocabulary"
 
         rows = [
             "---",
             "",
-            "## Important Vocabulary",
+            vocab_heading,
             "",
             "| " + " | ".join(headers) + " |",
             "| " + " | ".join("---" for _ in headers) + " |",

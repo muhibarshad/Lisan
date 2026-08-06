@@ -83,9 +83,12 @@ class HTMLRenderer:
 
     def render(self, document: LearningDocument) -> str:
         rtl = document.language.is_rtl
+        is_urdu = document.target_language.lower() in ("ur", "urdu")
+        lang_attr = "ur" if is_urdu else "en"
+
         parts: list[str] = [
             "<!DOCTYPE html>",
-            '<html lang="en">',
+            f'<html lang="{lang_attr}">',
             "<head>",
             '<meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -97,15 +100,21 @@ class HTMLRenderer:
             f"<h1>{html.escape(document.title)}</h1>",
         ]
 
+        if is_urdu:
+            parts.append('<p style="font-size:1.3rem">بسم اللہ ❤️</p>')
+
         parts.append('<dl class="meta">')
+        lang_label = "زبان" if is_urdu else "Language"
         parts.append(
-            f"<dt>Language</dt><dd>{html.escape(document.language.name)}</dd>"
+            f"<dt>{lang_label}</dt><dd>{html.escape(document.language.name)}</dd>"
         )
         if document.media.duration:
+            dur_label = "دورانیہ" if is_urdu else "Duration"
             parts.append(
-                f"<dt>Duration</dt><dd>{document.media.duration:.0f}s</dd>"
+                f"<dt>{dur_label}</dt><dd>{document.media.duration:.0f}s</dd>"
             )
-        parts.append(f"<dt>Lines</dt><dd>{document.line_count}</dd>")
+        lines_label = "سطریں" if is_urdu else "Lines"
+        parts.append(f"<dt>{lines_label}</dt><dd>{document.line_count}</dd>")
         parts.append("</dl>")
 
         if document.warnings:
@@ -115,7 +124,8 @@ class HTMLRenderer:
             parts.append("</ul></div>")
 
         # Original text
-        parts.append("<h2>Original Text</h2>")
+        orig_heading = "📜 اصل عبارت" if is_urdu else "Original Text"
+        parts.append(f"<h2>{orig_heading}</h2>")
         direction = ' dir="rtl" class="rtl"' if rtl else ""
         parts.append(f"<blockquote{direction}>")
         for line in document.lines:
@@ -125,7 +135,10 @@ class HTMLRenderer:
         # Lines
         for line in document.lines:
             parts.append('<section class="line">')
-            heading = f"Line {line.index + 1}"
+            if is_urdu:
+                heading = f"سطر {line.index + 1}"
+            else:
+                heading = f"Line {line.index + 1}"
             if line.span is not None:
                 heading += (
                     f' <span class="ts">{line.span.start:.1f}s–{line.span.end:.1f}s</span>'
@@ -140,62 +153,152 @@ class HTMLRenderer:
                 )
 
             if line.tokens:
-                parts.append("<table><thead><tr>")
-                parts.append(
-                    "<th>Word</th><th>Transliteration</th><th>Meaning</th><th>Grammar</th>"
-                )
-                parts.append("</tr></thead><tbody>")
-                for token in line.tokens:
-                    word_cell = html.escape(token.surface)
-                    translit = (
-                        html.escape(str(token.transliteration.value))
-                        if token.transliteration is not None
-                        else "—"
-                    )
-                    meaning = html.escape(token.display_meaning)
-                    if token.needs_review:
-                        meaning += ' <span class="flag" title="uncertain">⚠</span>'
-                    grammar = (
-                        html.escape(str(token.morphology.value))
-                        if token.morphology is not None
-                        else "—"
-                    )
-                    cell_dir = ' dir="rtl"' if rtl else ""
+                if is_urdu:
+                    # Expanded word blocks for Urdu
+                    parts.append(f'<h3>① لفظ بہ لفظ</h3>')
+                    parts.append('<div class="word-blocks">')
+                    for token in line.tokens:
+                        cell_dir = ' dir="rtl"' if rtl else ""
+                        parts.append(f'<div class="word-block"{cell_dir}>')
+                        parts.append(
+                            f'<h4 class="w">{html.escape(token.surface)}</h4>'
+                        )
+                        root_letters = token.features.get("root_letters")
+                        if root_letters:
+                            parts.append(
+                                f'<p><strong>مادہ:</strong> {html.escape(root_letters)}</p>'
+                            )
+                        elif token.root is not None:
+                            parts.append(
+                                f'<p><strong>مادہ:</strong> {html.escape(str(token.root.value))}</p>'
+                            )
+                        if token.transliteration is not None:
+                            parts.append(
+                                f'<p class="translit">تلفظ: <em>{html.escape(str(token.transliteration.value))}</em></p>'
+                            )
+                        if token.literal_meaning is not None:
+                            parts.append(
+                                f'<p><strong>لغوی معنی:</strong> {html.escape(str(token.literal_meaning.value))}</p>'
+                            )
+                        if token.contextual_meaning is not None:
+                            parts.append(
+                                f'<p><strong>سیاق و سباق:</strong> {html.escape(str(token.contextual_meaning.value))}</p>'
+                            )
+                        roman_urdu = token.features.get("roman_urdu")
+                        if roman_urdu:
+                            parts.append(
+                                f'<p><em>Roman Urdu: {html.escape(roman_urdu)}</em></p>'
+                            )
+                        deep_meaning = token.features.get("deep_meaning")
+                        if deep_meaning:
+                            parts.append(
+                                f'<p class="deep">🌿 {html.escape(deep_meaning)}</p>'
+                            )
+                        if token.morphology is not None:
+                            parts.append(
+                                f'<p class="g">صرف و نحو: {html.escape(str(token.morphology.value))}</p>'
+                            )
+                        if token.needs_review:
+                            parts.append('<p class="flag">⚠ غیر یقینی</p>')
+                        parts.append("</div>")
+                    parts.append("</div>")
+                else:
+                    # Standard table for non-Urdu
+                    parts.append("<table><thead><tr>")
                     parts.append(
-                        f"<tr><td{cell_dir} class='w'>{word_cell}</td>"
-                        f"<td><em>{translit}</em></td><td>{meaning}</td>"
-                        f"<td class='g'>{grammar}</td></tr>"
+                        "<th>Word</th><th>Transliteration</th><th>Meaning</th><th>Grammar</th>"
                     )
-                parts.append("</tbody></table>")
+                    parts.append("</tr></thead><tbody>")
+                    for token in line.tokens:
+                        word_cell = html.escape(token.surface)
+                        translit = (
+                            html.escape(str(token.transliteration.value))
+                            if token.transliteration is not None
+                            else "—"
+                        )
+                        meaning = html.escape(token.display_meaning)
+                        if token.needs_review:
+                            meaning += ' <span class="flag" title="uncertain">⚠</span>'
+                        grammar = (
+                            html.escape(str(token.morphology.value))
+                            if token.morphology is not None
+                            else "—"
+                        )
+                        cell_dir = ' dir="rtl"' if rtl else ""
+                        parts.append(
+                            f"<tr><td{cell_dir} class='w'>{word_cell}</td>"
+                            f"<td><em>{translit}</em></td><td>{meaning}</td>"
+                            f"<td class='g'>{grammar}</td></tr>"
+                        )
+                    parts.append("</tbody></table>")
 
-            for label, field in (
-                ("Literal", line.translation.literal),
-                ("Natural", line.translation.natural),
-                ("Context / Mafhoom", line.translation.context),
-            ):
-                if field is not None:
-                    parts.append(
-                        f"<h3>{label}</h3><p>{html.escape(str(field.value))}</p>"
-                    )
+            # Translations
+            if is_urdu:
+                for label, field in (
+                    ("لفظی ترجمہ", line.translation.literal),
+                    ("فصیح ترجمہ", line.translation.natural),
+                    ("مفہوم", line.translation.context),
+                ):
+                    if field is not None:
+                        parts.append(
+                            f"<h3>{label}</h3><p>{html.escape(str(field.value))}</p>"
+                        )
+                # Notes (deep meaning + grammar)
+                if line.notes:
+                    parts.append("<h3>🌿 گہرا مفہوم</h3>")
+                    for note in line.notes:
+                        parts.append(f"<p>{html.escape(note)}</p>")
+            else:
+                for label, field in (
+                    ("Literal", line.translation.literal),
+                    ("Natural", line.translation.natural),
+                    ("Context / Mafhoom", line.translation.context),
+                ):
+                    if field is not None:
+                        parts.append(
+                            f"<h3>{label}</h3><p>{html.escape(str(field.value))}</p>"
+                        )
             parts.append("</section>")
 
+        # Insight
         insight = document.insight
-        if insight.overall_meaning is not None:
-            parts.append("<h2>Overall Meaning</h2>")
-            parts.append(f"<p>{html.escape(str(insight.overall_meaning.value))}</p>")
-        for title, items in (
-            ("Themes", insight.themes),
-            ("Language Notes", insight.language_notes),
-            ("Cultural Notes", insight.cultural_notes),
-        ):
-            if items:
-                parts.append(f"<h2>{title}</h2><ul>")
-                parts.extend(f"<li>{html.escape(i)}</li>" for i in items)
-                parts.append("</ul>")
+        if is_urdu:
+            if insight.overall_meaning is not None:
+                parts.append("<h2>مجموعی مفہوم</h2>")
+                parts.append(f"<p>{html.escape(str(insight.overall_meaning.value))}</p>")
+            if insight.cultural_notes:
+                parts.append("<h2>❤️ اصل مفہوم</h2>")
+                for note in insight.cultural_notes:
+                    parts.append(f"<p>{html.escape(note)}</p>")
+            for title, items in (
+                ("موضوعات", insight.themes),
+                ("📝 لسانی نوٹس", insight.language_notes),
+            ):
+                if items:
+                    parts.append(f"<h2>{title}</h2><ul>")
+                    parts.extend(f"<li>{html.escape(i)}</li>" for i in items)
+                    parts.append("</ul>")
+        else:
+            if insight.overall_meaning is not None:
+                parts.append("<h2>Overall Meaning</h2>")
+                parts.append(f"<p>{html.escape(str(insight.overall_meaning.value))}</p>")
+            for title, items in (
+                ("Themes", insight.themes),
+                ("Language Notes", insight.language_notes),
+                ("Cultural Notes", insight.cultural_notes),
+            ):
+                if items:
+                    parts.append(f"<h2>{title}</h2><ul>")
+                    parts.extend(f"<li>{html.escape(i)}</li>" for i in items)
+                    parts.append("</ul>")
 
         if insight.vocabulary:
-            parts.append("<h2>Vocabulary</h2><table><thead><tr>")
-            parts.append("<th>Word</th><th>Reading</th><th>Meaning</th><th>#</th>")
+            vocab_h = "📚 اہم الفاظ" if is_urdu else "Vocabulary"
+            parts.append(f"<h2>{vocab_h}</h2><table><thead><tr>")
+            if is_urdu:
+                parts.append("<th>لفظ</th><th>تلفظ</th><th>معنی</th><th>#</th>")
+            else:
+                parts.append("<th>Word</th><th>Reading</th><th>Meaning</th><th>#</th>")
             parts.append("</tr></thead><tbody>")
             for entry in insight.vocabulary:
                 cell_dir = ' dir="rtl"' if rtl else ""
@@ -207,10 +310,10 @@ class HTMLRenderer:
                 )
             parts.append("</tbody></table>")
 
-        parts.append(
-            '<footer><p>Generated by Lisan. Contextual explanations are '
-            "model-generated and unverified.</p></footer>"
-        )
+        footer_text = ("Lisan سے تیار کیا گیا۔ سیاقی وضاحتیں ماڈل سے تیار شدہ ہیں۔"
+                       if is_urdu
+                       else "Generated by Lisan. Contextual explanations are model-generated and unverified.")
+        parts.append(f'<footer><p>{footer_text}</p></footer>')
         parts.extend(["</main>", "</body>", "</html>"])
         return "\n".join(parts)
 
